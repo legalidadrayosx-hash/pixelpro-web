@@ -409,8 +409,8 @@
     // Histograma
     const cv = $('#histo'), hc = cv.getContext('2d'); hc.clearRect(0, 0, cv.width, cv.height);
     const max = Math.max(...[hr, hg, hb].map((a) => Math.max(...a.slice(2, 254)))) || 1;
-    hc.globalCompositeOperation = 'lighter';
-    [[hr, 'rgba(255,70,90,.75)'], [hg, 'rgba(60,220,120,.75)'], [hb, 'rgba(80,140,255,.75)']].forEach(([a, col]) => {
+    hc.globalCompositeOperation = 'multiply';
+    [[hr, 'rgba(211,47,47,.45)'], [hg, 'rgba(46,125,50,.45)'], [hb, 'rgba(26,84,144,.45)']].forEach(([a, col]) => {
       hc.fillStyle = col; hc.beginPath(); hc.moveTo(0, cv.height);
       for (let i = 0; i < 256; i++) hc.lineTo(i * 2, cv.height - Math.min(1, Math.sqrt(a[i] / max)) * (cv.height - 6));
       hc.lineTo(cv.width, cv.height); hc.closePath(); hc.fill();
