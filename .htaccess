@@ -1,0 +1,13 @@
+# PixelPro · configuración para hosting Apache (cPanel / Hostinger, etc.)
+AddType application/manifest+json .json
+AddType application/javascript .js
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} off
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "sw\.js$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
