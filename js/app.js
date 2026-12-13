@@ -18,6 +18,12 @@
   document.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
   document.addEventListener('paste', (e) => { const it = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/')); if (it) loadFile(it.getAsFile()); });
   $('#btnNew').addEventListener('click', () => { input.value = ''; input.click(); });
+  // Selector de archivos sin filtro de imagen: en Android abre "Archivos" en vez del selector de fotos,
+  // que borra las coordenadas GPS por privacidad.
+  const raw = $('#fileRaw');
+  raw.addEventListener('change', () => raw.files[0] && loadFile(raw.files[0]));
+  $('#btnRaw').addEventListener('click', (e) => { e.preventDefault(); raw.value = ''; raw.click(); });
+  $('#btnNewRaw').addEventListener('click', () => { raw.value = ''; raw.click(); });
 
   async function loadFile(file) {
     if (state.busy) return;
@@ -27,7 +33,7 @@
     state.srcURL = URL.createObjectURL(file);
     state.bitmap = null;
 
-    drop.hidden = true; $('#workspace').hidden = false;
+    drop.hidden = true; $('#rawHint').hidden = true; $('#workspace').hidden = false;
     $('#result').hidden = true;
     $('#fbName').textContent = file.name || 'imagen';
     $('#fbMeta').textContent = M.fmtBytes(file.size) + ' · leyendo…';
@@ -275,7 +281,18 @@
       ['Balance de blancos', P('WhiteBalance')], ['Tipo de escena', P('SceneCaptureType')], ['Distancia sujeto', P('SubjectDistance')],
       ['Zoom digital', P('DigitalZoomRatio')]
     ]);
-    if (r.gps && r.gps.latitude != null) {
+    const gpsZero = r.gps && r.gps.latitude === 0 && r.gps.longitude === 0;
+    if (gpsZero) r.gps = null;
+    if (!(r.gps && r.gps.latitude != null)) {
+      const hadGpsBlock = gpsZero || !!(r.exif && r.exif.gps);
+      const fromCamera = !!P('Make', 'Model');
+      let why;
+      if (hadGpsBlock) why = 'La foto tenía un bloque de ubicación, pero llegó <b>vacío</b>: el teléfono o la app que la entregó borró las coordenadas.';
+      else if (fromCamera) why = 'La foto viene de una cámara, pero <b>no trae coordenadas</b>. Casi siempre es porque la ubicación de la cámara estaba apagada, o porque Android/WhatsApp/redes sociales las borraron al compartir o al elegir la foto.';
+      else why = 'Este archivo <b>no contiene datos de ubicación</b> (normal en capturas de pantalla, imágenes descargadas, de WhatsApp o redes sociales).';
+      html += `<div class="card"><h3>📍 Ubicación</h3><p class="muted" style="margin:0 0 8px">${why}</p>
+        <p class="muted tiny" style="margin:0">Para ver el GPS: activa <b>Guardar ubicación</b> en la app de Cámara, toma la foto y súbela desde <b>Archivos → DCIM/Camera</b> (no desde Galería ni WhatsApp). En Android, el selector de "Fotos" puede quitar la ubicación por privacidad.</p></div>`;
+    } else {
       const { latitude: la, longitude: lo } = r.gps;
       const alt = P('GPSAltitude'), dir = P('GPSImgDirection'), spd = P('GPSSpeed');
       html += card('📍 Ubicación', [

@@ -107,3 +107,5 @@ table.meta td:first-child{color:var(--muted);width:40%;font-family:ui-monospace,
 .foot{text-align:center;color:var(--muted);font-size:13px;padding:10px 16px calc(24px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:0 6px 24px #0008;z-index:50}
 [hidden]{display:none!important}
+.raw-hint{text-align:center;color:var(--muted);font-size:13px;margin:12px 0 0}
+.raw-hint a{color:var(--pri2)}
