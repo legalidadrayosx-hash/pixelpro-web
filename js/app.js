@@ -188,6 +188,7 @@
 
       const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[blob.type] || 'png';
       const base = (state.file.name || 'imagen').replace(/\.[^.]+$/, '');
+      state.outBlob = blob;
       const a = $('#btnDownload'); a.href = state.outURL; a.download = `${base}_fotorayosx_${(W / w).toFixed(0)}x.${ext}`;
       $('#imgAfter').src = state.outURL; $('#imgBefore').src = state.srcURL;
       $('#resultInfo').textContent = `${w}×${h} → ${W}×${H} px · ${M.fmtBytes(blob.size)} · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
@@ -361,7 +362,9 @@
   $('#btnCopy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(metaJSON()); toast('Metadatos copiados'); } catch { toast('No se pudo copiar'); }
   });
-  $('#btnJson').addEventListener('click', () => {
+  $('#btnJson').addEventListener('click', async () => {
+    const name = (state.file.name || 'imagen').replace(/\.[^.]+$/, '') + '_metadatos.json';
+    if (isNative()) return saveNative(new Blob([metaJSON()], { type: 'application/json' }), name);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([metaJSON()], { type: 'application/json' }));
     a.download = (state.file.name || 'imagen').replace(/\.[^.]+$/, '') + '_metadatos.json'; a.click();
@@ -431,12 +434,32 @@
     $('#colorStats').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   }
 
+  /* ---------------- App Android (Capacitor) ---------------- */
+  // En la app instalada no existen las descargas del navegador: se guarda el archivo
+  // y se abre el menú "Compartir" (Guardar en Galería, Drive, WhatsApp…).
+  function isNative() { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); }
+  const blobToB64 = (b) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(b); });
+  async function saveNative(blob, name) {
+    try {
+      const { Filesystem, Share } = Capacitor.Plugins;
+      const res = await Filesystem.writeFile({ path: name, data: await blobToB64(blob), directory: 'CACHE' });
+      await Share.share({ title: name, files: [res.uri], dialogTitle: 'Guardar o compartir' });
+    } catch (e) {
+      if (!/cancel/i.test(String(e && e.message))) toast('No se pudo guardar el archivo');
+    }
+  }
+  $('#btnDownload').addEventListener('click', (e) => {
+    if (!isNative() || !state.outBlob) return;
+    e.preventDefault(); saveNative(state.outBlob, $('#btnDownload').download);
+  });
+  if (isNative()) document.documentElement.classList.add('native');
+
   /* ---------------- Utilidades ---------------- */
   let tt;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 2200); }
 
   /* ---------------- PWA ---------------- */
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
   let deferred;
