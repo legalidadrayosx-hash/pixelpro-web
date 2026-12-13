@@ -1,4 +1,4 @@
-/* PixelPro · Lectura de metadatos
+/* FotoRayosX · Lectura de metadatos
  * - exifr: EXIF, TIFF, GPS, IPTC, XMP, ICC, JFIF, PNG IHDR
  * - Análisis binario propio: segmentos JPEG, calidad JPEG estimada, chunks PNG/WebP, GIF, firma real del archivo
  */

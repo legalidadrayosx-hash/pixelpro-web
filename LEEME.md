@@ -1,4 +1,4 @@
-# PixelPro · Mejora de imagen + metadatos
+# FotoRayosX · Mejora de imagen + metadatos
 
 Web estática (HTML + CSS + JS). No necesita servidor, base de datos ni PHP: todo se procesa en el navegador del usuario.
 

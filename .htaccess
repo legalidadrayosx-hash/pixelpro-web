@@ -1,4 +1,4 @@
-# PixelPro · configuración para hosting Apache (cPanel / Hostinger, etc.)
+# FotoRayosX · configuración para hosting Apache (cPanel / Hostinger, etc.)
 AddType application/manifest+json .json
 AddType application/javascript .js
 <IfModule mod_rewrite.c>

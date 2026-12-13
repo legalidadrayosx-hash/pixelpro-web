@@ -1,4 +1,4 @@
-/* PixelPro · Procesado de píxeles en segundo plano (Web Worker) */
+/* FotoRayosX · Procesado de píxeles en segundo plano (Web Worker) */
 'use strict';
 
 function post(type, extra) { self.postMessage(Object.assign({ type }, extra || {})); }

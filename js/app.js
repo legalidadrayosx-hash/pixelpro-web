@@ -1,4 +1,4 @@
-/* PixelPro · Lógica de la aplicación */
+/* FotoRayosX · Lógica de la aplicación */
 (() => {
   'use strict';
   const $ = (s) => document.querySelector(s);
@@ -188,7 +188,7 @@
 
       const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[blob.type] || 'png';
       const base = (state.file.name || 'imagen').replace(/\.[^.]+$/, '');
-      const a = $('#btnDownload'); a.href = state.outURL; a.download = `${base}_pixelpro_${(W / w).toFixed(0)}x.${ext}`;
+      const a = $('#btnDownload'); a.href = state.outURL; a.download = `${base}_fotorayosx_${(W / w).toFixed(0)}x.${ext}`;
       $('#imgAfter').src = state.outURL; $('#imgBefore').src = state.srcURL;
       $('#resultInfo').textContent = `${w}×${h} → ${W}×${H} px · ${M.fmtBytes(blob.size)} · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
       $('#result').hidden = false;
@@ -323,7 +323,7 @@
     if (P('BodySerialNumber', 'SerialNumber')) priv.push('el <b>número de serie</b> de la cámara');
     if (P('CameraOwnerName', 'OwnerName', 'Artist')) priv.push('el <b>nombre del propietario</b>');
     $('#privacy').hidden = !priv.length;
-    $('#privacy').innerHTML = priv.length ? `⚠️ Esta imagen revela ${priv.join(', ')}. Si la compartes tal cual, otros podrán verlo. La versión mejorada que descargues desde PixelPro no incluye estos datos.` : '';
+    $('#privacy').innerHTML = priv.length ? `⚠️ Esta imagen revela ${priv.join(', ')}. Si la compartes tal cual, otros podrán verlo. La versión mejorada que descargues desde FotoRayosX no incluye estos datos.` : '';
 
     // Miniatura incrustada
     $('#thumbCard').hidden = !r.thumbUrl;
