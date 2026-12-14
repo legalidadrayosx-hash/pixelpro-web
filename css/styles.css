@@ -112,4 +112,3 @@ table.meta td:first-child{color:var(--muted);width:40%;font-size:12px}
 [hidden]{display:none!important}
 .raw-hint{text-align:center;color:var(--muted);font-size:13px;margin:12px 0 0}
 .raw-hint a{color:var(--pri);font-weight:700}
-.native #btnInstall{display:none!important}

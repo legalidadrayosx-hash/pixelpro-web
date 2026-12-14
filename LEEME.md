@@ -16,7 +16,7 @@ js/app.js           Lógica de la app (mejora, comparador, resumen)
 js/metadata.js      Lectura de metadatos y análisis binario
 js/worker.js        Procesado de píxeles en segundo plano
 js/exifr.full.umd.js Librería EXIF/GPS/IPTC/XMP/ICC (MIT)
-manifest.json, sw.js PWA: instalable y funciona sin conexión
+sw.js               Funciona sin conexión (la app se instala solo desde Google Play)
 icons/              Iconos de la app
 .htaccess           Fuerza HTTPS y tipos correctos (Apache)
 ```
@@ -26,4 +26,4 @@ icons/              Iconos de la app
 - **Metadatos**: archivo (formato real por firma, SHA-256), imagen (dimensiones, DPI, perfil ICC, submuestreo, calidad JPEG estimada, animación), cámara, ajustes de captura, GPS con mapa, autoría, edición, señales de IA (C2PA, DigitalSourceType, parámetros de Stable Diffusion en PNG), miniatura incrustada, paleta, histograma y estadísticas de color. Tabla completa con buscador y exportación JSON.
 
 ## Siguiente paso: Play Store
-La web ya es una PWA, así que se puede empaquetar como app Android con **Trusted Web Activity** (Bubblewrap / PWABuilder) o con **Capacitor** desde VS Code + PowerShell.
+La app Android está en la carpeta android/ (Capacitor). Ver LEEME-ANDROID.md.
