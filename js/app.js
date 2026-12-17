@@ -51,7 +51,7 @@
     const h = state.bitmap ? (state.bitmap.naturalHeight || state.bitmap.height) : 0;
     state.w = w; state.h = h;
     $('#noDecode').hidden = !!state.bitmap;
-    $('#btnEnhance').disabled = !state.bitmap;
+    applyMode();
     $('#fbMeta').textContent = M.fmtBytes(file.size) + (w ? ` · ${w} × ${h} px` : '');
     updateOutSize();
 
@@ -74,6 +74,23 @@
 
   /* ---------------- Controles ---------------- */
   segment('#scaleSeg', (v) => { state.scale = +v; updateOutSize(); });
+  state.mode = 'fast';
+  const CFG = window.FOTORAYOSX_CONFIG || {};
+  const MODE_HELP = {
+    fast: 'Instantánea. Amplía y enfoca bordes, pero no inventa detalle: lo borroso sigue borroso.',
+    ai: 'Una IA reconstruye detalle (letras, bordes, texturas) dentro de tu teléfono. Gratis y privada; tarda más. Ideal para fotos pequeñas o de WhatsApp.',
+    server: CFG.API_URL ? 'La foto se envía a nuestro servidor de IA, se mejora y se borra. Más potente y rápida.' : '🔜 Próximamente: IA más potente en nuestro servidor.'
+  };
+  segment('#modeSeg', (v) => { state.mode = v; applyMode(); });
+  function applyMode() {
+    $('#modeHelp').textContent = MODE_HELP[state.mode];
+    $('#fastOpts').hidden = state.mode !== 'fast';
+    const off = state.mode === 'server' && !CFG.API_URL;
+    $('#btnEnhance').disabled = off || !state.bitmap;
+    $('#btnEnhance').textContent = off ? 'Disponible pronto' : (state.mode === 'fast' ? 'Mejorar imagen' : 'Mejorar con IA');
+    updateOutSize();
+  }
+  applyMode();
   segment('#zoomSeg', (v) => setZoom(+v), 'z');
   $('#sharp').addEventListener('input', (e) => { $('#sharpOut').textContent = e.target.value; });
   $('#quality').addEventListener('input', (e) => { $('#qOut').textContent = e.target.value; });
@@ -91,7 +108,15 @@
     });
   }
 
+  const AI_MAX_INPUT = 9_000_000;
   function targetSize() {
+    if (state.mode === 'ai') {
+      // La IA solo amplía en pasos exactos (2×, 3×, 4×): elegimos el mayor que quepa en memoria
+      let k = state.scale;
+      while (k > 2 && state.w * state.h * k * k > MAX_PIXELS) k--;
+      const fits = state.w * state.h * k * k <= MAX_PIXELS && state.w * state.h <= AI_MAX_INPUT;
+      return { W: state.w * k, H: state.h * k, s: k, limited: k !== state.scale, tooBig: !fits };
+    }
     let s = state.scale;
     const px = state.w * state.h * s * s;
     let limited = false;
@@ -102,8 +127,11 @@
   function updateOutSize() {
     if (!state.w) { $('#outSize').textContent = ''; return; }
     const t = targetSize();
-    $('#outSize').textContent = `Resultado: ${t.W} × ${t.H} px (${(t.W * t.H / 1e6).toFixed(1)} MP)` +
-      (t.limited ? ` · ajustado a ${t.s.toFixed(2)}× por el límite de memoria de este dispositivo` : '');
+    if (t.tooBig) { $('#outSize').textContent = `Esta foto ya es grande (${(state.w * state.h / 1e6).toFixed(1)} MP) para la IA del teléfono. Usa ⚡ Rápida o ☁️ IA en servidor.`; return; }
+    let txt = `Resultado: ${t.W} × ${t.H} px (${(t.W * t.H / 1e6).toFixed(1)} MP)` +
+      (t.limited ? ` · ajustado a ${Number.isInteger(t.s) ? t.s : t.s.toFixed(2)}× por el límite de memoria de este dispositivo` : '');
+    if (state.mode === 'ai' && state.w * state.h > 1_500_000) txt += ' · ⏳ foto grande: la IA puede tardar varios minutos';
+    $('#outSize').textContent = txt;
   }
 
   /* ---------------- Mejora ---------------- */
@@ -130,12 +158,7 @@
 
   $('#btnEnhance').addEventListener('click', enhance);
 
-  async function enhance() {
-    if (!state.bitmap || state.busy) return;
-    state.busy = true; $('#btnEnhance').disabled = true;
-    const t0 = performance.now();
-    try {
-      const { W, H } = targetSize();
+  async function enhanceFast(W, H) {
       const w = state.w, h = state.h;
       const denoiseOn = $('#denoise').checked, auto = $('#autocolor').checked;
       const sharpVal = +$('#sharp').value;
@@ -177,6 +200,83 @@
         ctx.putImageData(new ImageData(new Uint8ClampedArray(buf), W, H), 0, 0);
       }
 
+      return c;
+  }
+
+  /* ---- IA en el teléfono (ESRGAN con TensorFlow.js, todo local) ---- */
+  const loadScript = (src) => new Promise((ok, ko) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => ko(new Error('No se pudo cargar ' + src)); document.head.appendChild(el); });
+  let aiReady = null; const upscalers = {};
+  function loadAI() {
+    if (!aiReady) aiReady = (async () => {
+      await loadScript('js/vendor/tf.min.js');
+      await loadScript('js/vendor/default-model.min.js');
+      await loadScript('js/vendor/upscaler.min.js');
+      await loadScript('js/vendor/esrgan-medium.min.js');
+      try { await tf.setBackend('webgl'); } catch (e) { await tf.setBackend('cpu'); }
+      await tf.ready();
+    })().catch((e) => { aiReady = null; throw e; });
+    return aiReady;
+  }
+  async function enhanceAI(k) {
+    progress(0.02, 'Cargando la IA (solo la primera vez)…'); await tick();
+    await loadAI();
+    if (!upscalers[k]) {
+      upscalers[k] = new Upscaler({ model: Object.assign({}, ESRGANMedium['x' + k], { path: `models/esrgan-medium/x${k}/model.json` }) });
+      await upscalers[k].warmup([{ patchSize: 64, padding: 4 }]).catch(() => {});
+    }
+    const w = state.w, h = state.h;
+    const src = document.createElement('canvas'); src.width = w; src.height = h;
+    src.getContext('2d').drawImage(state.bitmap, 0, 0, w, h);
+    progress(0.08, 'La IA está reconstruyendo detalle…'); await tick();
+    const input = tf.browser.fromPixels(src);
+    const t1 = performance.now();
+    let out;
+    try {
+      out = await upscalers[k].upscale(input, {
+        output: 'tensor', patchSize: 64, padding: 4, awaitNextFrame: true,
+        progress: (p) => {
+          const el = (performance.now() - t1) / 1000; const left = p > 0.02 ? el / p - el : 0;
+          progress(0.08 + p * 0.86, `IA: ${Math.round(p * 100)} %` + (left > 3 ? ` · faltan ~${left < 60 ? Math.round(left) + ' s' : Math.round(left / 60) + ' min'}` : ''));
+        }
+      });
+    } finally { input.dispose(); }
+    const c = document.createElement('canvas'); c.width = out.shape[1]; c.height = out.shape[0];
+    const clipped = tf.tidy(() => out.clipByValue(0, 255).round().toInt());
+    await tf.browser.toPixels(clipped, c);
+    clipped.dispose(); out.dispose();
+    return c;
+  }
+
+  /* ---- IA en servidor (se activa al configurar API_URL en js/config.js) ---- */
+  async function enhanceServer(k) {
+    progress(0.1, 'Enviando la foto al servidor…'); await tick();
+    const fd = new FormData(); fd.append('image', state.file, state.file.name || 'imagen'); fd.append('scale', String(k));
+    const res = await fetch(CFG.API_URL.replace(/\/$/, '') + '/api/mejorar', { method: 'POST', body: fd });
+    if (res.status === 429) throw new Error('cupo');
+    if (!res.ok) throw new Error('servidor ' + res.status);
+    const left = res.headers.get('X-Cupo-Restante');
+    progress(0.85, 'Recibiendo la imagen mejorada…');
+    const bmp = await createImageBitmap(await res.blob());
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d').drawImage(bmp, 0, 0);
+    if (left != null) setTimeout(() => toast(`Mejoras con IA disponibles hoy: ${left}`), 1200);
+    return c;
+  }
+
+  async function enhance() {
+    if (!state.bitmap || state.busy) return;
+    const t = targetSize();
+    if (t.tooBig) { toast('Foto muy grande para la IA del teléfono'); return; }
+    state.busy = true; $('#btnEnhance').disabled = true;
+    const t0 = performance.now();
+    try {
+      const w = state.w, h = state.h;
+      let c;
+      if (state.mode === 'ai') c = await enhanceAI(t.s);
+      else if (state.mode === 'server') c = await enhanceServer(t.s);
+      else c = await enhanceFast(t.W, t.H);
+      const W = c.width, H = c.height;
+
       // 4) Exportar
       progress(0.96, 'Generando archivo…'); await tick();
       const type = $('#fmt').value; const q = +$('#quality').value / 100;
@@ -199,10 +299,14 @@
       $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       console.error(e);
-      toast('No se pudo procesar: prueba con una ampliación menor.');
+      const m = String(e && e.message);
+      toast(m === 'cupo' ? 'Se agotaron las mejoras con IA de hoy. Prueba mañana o usa ⚡ Rápida.'
+        : state.mode === 'server' ? 'El servidor de IA no respondió. Intenta de nuevo.'
+        : state.mode === 'ai' ? 'La IA no pudo con esta foto en este teléfono: prueba 2× o ⚡ Rápida.'
+        : 'No se pudo procesar: prueba con una ampliación menor.');
       $('#progress').hidden = true;
     } finally {
-      state.busy = false; $('#btnEnhance').disabled = false;
+      state.busy = false; applyMode();
     }
   }
 

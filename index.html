@@ -67,6 +67,15 @@
 
         <div class="controls card">
           <div class="ctrl">
+            <label>Tipo de mejora</label>
+            <div class="seg wrap" id="modeSeg">
+              <button data-v="fast" class="on">⚡ Rápida</button>
+              <button data-v="ai">🧠 IA en el teléfono</button>
+              <button data-v="server">☁️ IA en servidor</button>
+            </div>
+            <small id="modeHelp"></small>
+          </div>
+          <div class="ctrl">
             <label>Ampliación</label>
             <div class="seg" id="scaleSeg">
               <button data-v="2" class="on">2×</button>
@@ -75,6 +84,7 @@
             </div>
             <small id="outSize"></small>
           </div>
+          <div id="fastOpts">
           <div class="ctrl">
             <label for="sharp">Nitidez <output id="sharpOut">60</output></label>
             <input type="range" id="sharp" min="0" max="100" value="60">
@@ -82,6 +92,7 @@
           <div class="ctrl row">
             <label class="switch"><input type="checkbox" id="denoise" checked><span></span> Reducir ruido</label>
             <label class="switch"><input type="checkbox" id="autocolor"><span></span> Auto color y contraste</label>
+          </div>
           </div>
           <div class="ctrl row">
             <label for="fmt">Formato</label>
@@ -161,6 +172,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
+  <script src="js/config.js"></script>
   <script src="js/exifr.full.umd.js"></script>
   <script src="js/metadata.js"></script>
   <script src="js/app.js"></script>
